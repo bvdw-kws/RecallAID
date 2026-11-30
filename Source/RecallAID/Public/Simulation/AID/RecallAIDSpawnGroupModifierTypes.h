@@ -19,7 +19,7 @@ struct RECALLAID_API FRecallAIDSpawnGroupAttributeWeightModifier : public FRecal
 {
 	GENERATED_BODY()
 
-	virtual float GetWeightMultiplier(const FRecallAttributeSet* AttributeSet) const override;
+	virtual float GetWeightMultiplier(const FRecallAttributeSet* AttributeSet, float DefaultValue = 1.0f) const override;
 
 protected:
 	UPROPERTY(EditAnywhere, Category="Attribute", meta=(GameplayTagFilter="Attribute"))

@@ -8,12 +8,12 @@
 
 #include "Attribute/RecallAttributeSetTypes.h"
 
-float FRecallAIDSpawnGroupAttributeWeightModifier::GetWeightMultiplier(const FRecallAttributeSet* AttributeSet) const
+float FRecallAIDSpawnGroupAttributeWeightModifier::GetWeightMultiplier(const FRecallAttributeSet* AttributeSet, float DefaultValue) const
 {
 	if (AttributeSet == nullptr || !AttributeTag.IsValid())
 	{
-		return 1.0f;
+		return DefaultValue;
 	}
 
-	return AttributeSet->GetValue(AttributeTag, 1.0f);
+	return AttributeSet->GetValue(AttributeTag, DefaultValue);
 }

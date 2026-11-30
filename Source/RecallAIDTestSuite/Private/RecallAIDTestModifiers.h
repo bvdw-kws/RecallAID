@@ -22,7 +22,7 @@ struct FRecallAIDTestFixedModifier : public FRecallAIDSpawnGroupWeightModifierBa
 	FRecallAIDTestFixedModifier() = default;
 	explicit FRecallAIDTestFixedModifier(float InMultiplier) : Multiplier(InMultiplier) {}
 
-	virtual float GetWeightMultiplier(const FRecallAttributeSet*) const override { return Multiplier; }
+	virtual float GetWeightMultiplier(const FRecallAttributeSet*, float DefaultValue = 1.0f) const override { return Multiplier; }
 
 	UPROPERTY()
 	float Multiplier = 1.0f;

@@ -24,7 +24,8 @@ struct RECALLAIDCORE_API FRecallAIDSpawnGroupWeightModifierBase
 	GENERATED_BODY()
 
 	virtual ~FRecallAIDSpawnGroupWeightModifierBase() = default;
-	virtual float GetWeightMultiplier(const FRecallAttributeSet* AttributeSet) const;
+	/** @param DefaultValue Returned when the modifier has no multiplier to compute. */
+	virtual float GetWeightMultiplier(const FRecallAttributeSet* AttributeSet, float DefaultValue = 1.0f) const;
 };
 
 /** Controls how the enabled spawn groups in an AID state are scheduled. */

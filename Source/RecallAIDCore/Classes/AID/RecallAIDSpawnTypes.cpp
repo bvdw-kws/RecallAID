@@ -7,9 +7,9 @@
 
 #include "RecallAIDSpawnTypes.h"
 
-float FRecallAIDSpawnGroupWeightModifierBase::GetWeightMultiplier(const FRecallAttributeSet*) const
+float FRecallAIDSpawnGroupWeightModifierBase::GetWeightMultiplier(const FRecallAttributeSet*, float DefaultValue) const
 {
-	return 1.0f;
+	return DefaultValue;
 }
 
 bool FRecallAIDSpawnGroup::Reload()

@@ -10,14 +10,16 @@
 #include "Attribute/RecallAttributeSetTypes.h"
 #include "Simulation/AID/RecallAIDSpawnGroupModifierTypes.h"
 
-/** Multiplies Value by every modifier. The result is not sanitized. */
+/** Multiplies Value by every modifier. A modifier that falls back returns the input Value. The result is not sanitized. */
 static float ApplyModifiers(float Value, const TArray<FInstancedStruct>& Modifiers, const FRecallAttributeSet* AttributeSet)
 {
+	const float DefaultValue = Value;
+
 	for (const FInstancedStruct& ModifierData : Modifiers)
 	{
 		if (const FRecallAIDSpawnGroupWeightModifierBase* ModifierPtr = ModifierData.GetPtr<FRecallAIDSpawnGroupWeightModifierBase>())
 		{
-			Value *= ModifierPtr->GetWeightMultiplier(AttributeSet);
+			Value *= ModifierPtr->GetWeightMultiplier(AttributeSet, DefaultValue);
 		}
 	}
 
@@ -55,8 +57,8 @@ FFloatInterval Recall::AID::Utils::Private::GetSpawnIntervalBounds(
 	// A bound whose modifiers produce a non-finite value keeps its authored value.
 	const float ModifiedMin = ApplyModifiers(Min, SpawnGroup.SpawnIntervalMinModifiers, AttributeSet);
 	const float ModifiedMax = ApplyModifiers(Max, SpawnGroup.SpawnIntervalMaxModifiers, AttributeSet);
-	Min = FMath::IsFinite(ModifiedMin) ? FMath::Max(0.0f, ModifiedMin) : Min;
-	Max = FMath::IsFinite(ModifiedMax) ? FMath::Max(0.0f, ModifiedMax) : Max;
+	Min = FMath::Min(ModifiedMin, ModifiedMax);
+	Max = FMath::Max(ModifiedMin, ModifiedMax);
 
 	// Modifiers act on each bound separately, so they can cross. Raise Max rather than swapping.
 	return FFloatInterval(Min, FMath::Max(Min, Max));
