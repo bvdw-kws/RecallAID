@@ -18,7 +18,6 @@ public class RecallAIDCore : ModuleRules
 			"Engine", 
 			"RecallCore", 
 			"GameplayTags",
-			"StructUtils",
 			"VariableCollectionModule",
 		});
 		
