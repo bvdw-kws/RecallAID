@@ -19,7 +19,8 @@
  *  - RecallAIDSpawnTiming.cpp    : timers, burst, scheduling the next Random Weight group
  *  - RecallAIDSpawnRules.cpp     : Parallel and Random Weight rules over one timer set
  *  - RecallAIDSpawnPlacement.cpp : spawner pick, spawn positions and the async spawn request
- *  - RecallAIDSpawnUtils.cpp     : orchestration (Global vs PerSpawner scope) and mob count
+ *  - RecallAIDSpawnPlanner.cpp   : one frame of spawn decisions (scope, mob limit, per-frame budget). No world, no Mass.
+ *  - RecallAIDSpawnUtils.cpp     : Mass-facing entry point (spawn point filtering, executing the planner's spawns) and mob count
  */
 namespace Recall::AID::Utils::Private
 {
@@ -102,6 +103,51 @@ namespace Recall::AID::Utils::Private
 		const UWorld* World,
 		const FMassEntityHandle& AIDEntity,
 		FTrySpawnGroupFunc TrySpawnGroup);
+
+	// --- RecallAIDSpawnPlanner.cpp ---
+	/** Limits how many entities one director requests in a frame. MaxEntities <= 0 means unlimited. */
+	struct FSpawnBudget
+	{
+		int32 MaxEntities = 0;
+		int32 SpawnedEntities = 0;
+
+		/** The first spawn of the frame is always allowed so a group larger than the budget cannot starve. */
+		bool CanSpawn(int32 EntityCount) const
+		{
+			return MaxEntities <= 0 || SpawnedEntities == 0 || SpawnedEntities + EntityCount <= MaxEntities;
+		}
+	};
+
+	/** Inputs of one planner frame for one director. */
+	struct FSpawnFrameInput
+	{
+		const URecallAIDAsset& AIDAsset;
+		const FRecallAIDState* CurrentAIDState;
+		const FRecallAttributeSet* AttributeSet;
+		const FRandomStream& RandomStream;
+		float DeltaTime;
+		/** Spawners that can spawn this frame (not on cooldown), in deterministic order. */
+		TConstArrayView<FMassEntityHandle> AvailableSpawners;
+		/** Only used for desync logging; may be null. */
+		const UWorld* World = nullptr;
+		FMassEntityHandle AIDEntity;
+	};
+
+	/**
+	 * Performs one spawn: GroupIndex at AvailableSpawners[SpawnerIndex] with EntityCount entities.
+	 * Returns the number of entities actually requested.
+	 */
+	using FSpawnAtFunc = TFunctionRef<int32(int32 GroupIndex, int32 SpawnerIndex, int32 EntityCount)>;
+
+	/**
+	 * Runs one frame of spawn decisions for a director: timers, rules, entity count rolls, spawner pick,
+	 * the mob limit and the per-frame budget. Updates the fragment's timers, MobCount and NextSpawnerStartIndex.
+	 * RNG order per spawn: entity count, then (Global scope) spawner index, then whatever SpawnAt consumes.
+	 */
+	RECALLAID_API void RunSpawnFrame(
+		const FSpawnFrameInput& Input,
+		FRecallAIDFragment& AIDFragment,
+		FSpawnAtFunc SpawnAt);
 
 	// --- RecallAIDSpawnPlacement.cpp ---
 	/**

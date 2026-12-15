@@ -51,14 +51,15 @@ FFloatInterval Recall::AID::Utils::Private::GetSpawnIntervalBounds(
 	const FRecallAIDSpawnGroup& SpawnGroup,
 	const FRecallAttributeSet* AttributeSet)
 {
-	float Min = SpawnGroup.SpawnIntervalRange.GetMinValue();
-	float Max = SpawnGroup.SpawnIntervalRange.GetMaxValue();
+	// A bound whose modifiers produce a non-finite value keeps its authored value; negative results clamp to zero.
+	const auto ModifyBound = [AttributeSet](float AuthoredValue, const TArray<FInstancedStruct>& Modifiers)
+	{
+		const float Modified = ApplyModifiers(AuthoredValue, Modifiers, AttributeSet);
+		return FMath::Max(0.0f, FMath::IsFinite(Modified) ? Modified : AuthoredValue);
+	};
 
-	// A bound whose modifiers produce a non-finite value keeps its authored value.
-	const float ModifiedMin = ApplyModifiers(Min, SpawnGroup.SpawnIntervalMinModifiers, AttributeSet);
-	const float ModifiedMax = ApplyModifiers(Max, SpawnGroup.SpawnIntervalMaxModifiers, AttributeSet);
-	Min = FMath::Min(ModifiedMin, ModifiedMax);
-	Max = FMath::Max(ModifiedMin, ModifiedMax);
+	const float Min = ModifyBound(SpawnGroup.SpawnIntervalRange.GetMinValue(), SpawnGroup.SpawnIntervalMinModifiers);
+	const float Max = ModifyBound(SpawnGroup.SpawnIntervalRange.GetMaxValue(), SpawnGroup.SpawnIntervalMaxModifiers);
 
 	// Modifiers act on each bound separately, so they can cross. Raise Max rather than swapping.
 	return FFloatInterval(Min, FMath::Max(Min, Max));

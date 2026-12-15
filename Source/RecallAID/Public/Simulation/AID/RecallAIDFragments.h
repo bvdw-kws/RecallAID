@@ -55,6 +55,13 @@ struct RECALLAID_API FRecallAIDSpawnTimerSet
 	UPROPERTY(VisibleAnywhere)
 	int32 PendingGroupIndex = INDEX_NONE;
 
+	/**
+	 * Parallel rule: group index where the next frame starts iterating. Set to the first group whose spawn was
+	 * refused (per-frame budget or mob limit) so the first groups of the asset do not always win.
+	 */
+	UPROPERTY(VisibleAnywhere)
+	int32 NextGroupStartIndex = 0;
+
 	bool IsSpawnTimerInitialized() const
 	{
 		return PendingGroupIndex != INDEX_NONE;
@@ -84,6 +91,14 @@ struct RECALLAID_API FRecallAIDFragment : public FMassFragment
 
 	UPROPERTY(VisibleAnywhere)
 	int32 MobCount = 0;
+
+	/**
+	 * PerSpawner scope: index in the available spawner list where the next frame starts iterating.
+	 * Set to the first spawner refused by the per-frame budget or the mob limit, so the spawners at the
+	 * front of the list do not always win. Kept in the fragment so it is rollback safe.
+	 */
+	UPROPERTY(VisibleAnywhere)
+	int32 NextSpawnerStartIndex = 0;
 	
 	/** Current AID state name (empty = default state using all spawn groups) */
 	UPROPERTY(VisibleAnywhere)

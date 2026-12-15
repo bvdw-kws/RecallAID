@@ -18,8 +18,20 @@ void Recall::AID::Utils::Private::ProcessParallelRule(
 	const FMassEntityHandle& AIDEntity,
 	FTrySpawnGroupFunc TrySpawnGroup)
 {
-	for (int32 GroupIndex = 0; GroupIndex < Rule.AIDAsset.SpawnGroups.Num(); GroupIndex++)
+	// Iteration starts at the first group refused last frame (per-frame budget or mob limit),
+	// so the groups at the front of the asset do not always get priority.
+	const int32 GroupCount = Rule.AIDAsset.SpawnGroups.Num();
+	if (GroupCount == 0)
 	{
+		return;
+	}
+
+	const int32 StartIndex = FMath::Max(0, Timers.NextGroupStartIndex) % GroupCount;
+	int32 FirstRefusedIndex = INDEX_NONE;
+
+	for (int32 Offset = 0; Offset < GroupCount; Offset++)
+	{
+		const int32 GroupIndex = (StartIndex + Offset) % GroupCount;
 		if (!Timers.GroupInstances.IsValidIndex(GroupIndex))
 		{
 			continue;
@@ -46,6 +58,10 @@ void Recall::AID::Utils::Private::ProcessParallelRule(
 
 		if (!TrySpawnGroup(GroupIndex, Config))
 		{
+			if (FirstRefusedIndex == INDEX_NONE)
+			{
+				FirstRefusedIndex = GroupIndex;
+			}
 			continue;
 		}
 
@@ -58,6 +74,8 @@ void Recall::AID::Utils::Private::ProcessParallelRule(
 
 		Instance.SpawnTimer = RollSpawnInterval(Rule, GroupIndex);
 	}
+
+	Timers.NextGroupStartIndex = FirstRefusedIndex != INDEX_NONE ? FirstRefusedIndex : 0;
 }
 
 void Recall::AID::Utils::Private::ProcessRandomWeightRule(

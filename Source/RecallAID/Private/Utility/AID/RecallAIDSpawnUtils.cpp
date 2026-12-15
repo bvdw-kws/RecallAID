@@ -73,92 +73,29 @@ void Recall::AID::Utils::ProcessAIDSpawnGroups(
 		return;
 	}
 
-	const FSpawnRuleContext Rule{ AIDAsset, CurrentAIDState, AttributeSet, RandomStream, DeltaTime };
-
-	// Rolls the entity count, enforces the mob limit and spawns.
-	// FixedSpawnPoint == nullptr: the spawner is picked at random among the available ones (Global scope).
-	const auto TrySpawnGroup = [&](
-		int32 GroupIndex,
-		const FSpawnGroupConfiguration& Config,
-		const FRecallAIDSpawnPointCache* FixedSpawnPoint) -> bool
+	// The planner only sees spawner handles; it calls back here to place and request the entities.
+	TArray<FMassEntityHandle, TInlineAllocator<32>> AvailableSpawners;
+	AvailableSpawners.Reserve(AvailableSpawnPoints.Num());
+	for (const FRecallAIDSpawnPointCache& SpawnPoint : AvailableSpawnPoints)
 	{
-		const FRecallAIDSpawnGroup& SpawnGroup = AIDAsset.SpawnGroups[GroupIndex];
-		const int32 BaseEntityCount = RandomStream.RandRange(SpawnGroup.EntityCount.Min, SpawnGroup.EntityCount.Max);
-		const int32 EntityCount = FMath::Max(1, FMath::RoundToInt(BaseEntityCount * Config.SpawnRateModifier));
+		AvailableSpawners.Add(SpawnPoint.Entity);
+	}
 
-#if RECALL_DESYNC_LOG
-		RECALL_DESYNC_LOG_STR(&SpawnContext.World, AIDSpawnGroupEntityCount,
-			FString::Printf(TEXT("%s GroupIndex: %d, BaseEntityCount: %d, EntityCount: %d, MobCount: %d, MobLimit: %d"),
-			*AIDEntity.DebugGetDescription(), GroupIndex, BaseEntityCount, EntityCount,
-			AIDFragment.MobCount, AIDAsset.MobLimit));
-#endif // RECALL_DESYNC_LOG
+	const FSpawnFrameInput Input{
+		AIDAsset, CurrentAIDState, AttributeSet, RandomStream, DeltaTime, AvailableSpawners, &SpawnContext.World, AIDEntity };
 
-		if (AIDFragment.MobCount + EntityCount > AIDAsset.MobLimit)
-		{
-			return false;
-		}
-
-		const int32 SpawnedCount = FixedSpawnPoint
-			? SpawnEnemyGroupAt(SpawnContext, AIDEntity, SpawnGroup, *FixedSpawnPoint, EntityCount, CurrentTime)
-			: SpawnEnemyGroup(SpawnContext, AIDEntity, SpawnGroup, AvailableSpawnPoints, EntityCount, CurrentTime);
-		AIDFragment.MobCount += SpawnedCount;
+	RunSpawnFrame(Input, AIDFragment, [&](int32 GroupIndex, int32 SpawnerIndex, int32 EntityCount)
+	{
+		const int32 SpawnedCount = SpawnEnemyGroupAt(SpawnContext, AIDEntity, AIDAsset.SpawnGroups[GroupIndex],
+			AvailableSpawnPoints[SpawnerIndex], EntityCount, CurrentTime);
 
 #if UE_BUILD_DEBUG || UE_BUILD_DEVELOPMENT
 		UE_LOG(LogTemp, VeryVerbose, TEXT("%hs: Spawned %d entities for AI Director. New mob count: %d"),
-			__FUNCTION__, SpawnedCount, AIDFragment.MobCount);
+			__FUNCTION__, SpawnedCount, AIDFragment.MobCount + SpawnedCount);
 #endif
 
-		return SpawnedCount > 0;
-	};
-
-	// Runs the state's rule over one timer set. Parallel is the default rule.
-	const bool bRandomWeightRule = CurrentAIDState
-		&& CurrentAIDState->SpawnRule == ERecallAIDSpawnRule::RandomWeight;
-	const auto RunRule = [&](FRecallAIDSpawnTimerSet& Timers, const FRecallAIDSpawnPointCache* FixedSpawnPoint)
-	{
-		UpdateBurstMode(Rule, Timers);
-
-		const auto TrySpawn = [&](int32 GroupIndex, const FSpawnGroupConfiguration& Config)
-		{
-			return TrySpawnGroup(GroupIndex, Config, FixedSpawnPoint);
-		};
-
-		if (bRandomWeightRule)
-		{
-			ProcessRandomWeightRule(Rule, Timers, &SpawnContext.World, AIDEntity, TrySpawn);
-		}
-		else
-		{
-			ProcessParallelRule(Rule, Timers, &SpawnContext.World, AIDEntity, TrySpawn);
-		}
-	};
-
-	if (!CurrentAIDState || CurrentAIDState->SpawnScope == ERecallAIDSpawnScope::Global)
-	{
-		RunRule(AIDFragment.GlobalTimers, nullptr);
-		return;
-	}
-
-	// PerSpawner: every available spawner runs the rule on its own timers and spawns from itself.
-	// Spawners on cooldown or out of range are not in the list, so their timers are frozen.
-	// The mob limit is shared, so earlier spawners in the cache get priority when it is nearly full.
-	for (const FRecallAIDSpawnPointCache& Spawner : AvailableSpawnPoints)
-	{
-		FRecallAIDSpawnTimerSet* Timers = AIDFragment.SpawnerTimers.Find(Spawner.Entity);
-		if (!Timers)
-		{
-			Timers = &AIDFragment.SpawnerTimers.Add(Spawner.Entity);
-			InitializeTimerSet(AIDAsset, RandomStream, *Timers);
-		}
-
-#if RECALL_DESYNC_LOG
-		RECALL_DESYNC_LOG_STR(&SpawnContext.World, AIDProcessSpawner,
-			FString::Printf(TEXT("%s Spawner: %s, SpawnerTimerSetCount: %d"),
-			*AIDEntity.DebugGetDescription(), *Spawner.Entity.DebugGetDescription(), AIDFragment.SpawnerTimers.Num()));
-#endif // RECALL_DESYNC_LOG
-
-		RunRule(*Timers, &Spawner);
-	}
+		return SpawnedCount;
+	});
 }
 
 void Recall::AID::Utils::DecrementAIDMobCount(

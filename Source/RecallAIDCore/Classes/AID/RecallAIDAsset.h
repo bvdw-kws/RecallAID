@@ -51,6 +51,15 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, Category="AI Director", meta=(Units=Seconds, ClampMin=0.0f, ClampMax=60.0f))
 	float SpawnPointCooldown = 0.5f;
+
+	/**
+	 * Maximum number of entities one AI Director may request per frame. 0 = unlimited.
+	 * Spawns over the budget are refused and retried on the next frame (their timer stays at zero).
+	 * The first spawn of a frame is always allowed, so a group bigger than the budget still spawns.
+	 * With the PerSpawner scope, the next frame starts at the first refused spawner so every spawner gets its turn.
+	 */
+	UPROPERTY(EditAnywhere, Category="AI Director", meta=(ClampMin=0, ClampMax=200, UIMin=0))
+	int32 MaxEntitiesSpawnedPerFrame = 0;
 	
 	virtual void PostLoad() override;
 
