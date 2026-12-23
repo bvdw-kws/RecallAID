@@ -12,6 +12,7 @@
 #include "Simulation/AID/RecallAIDFragments.h"
 #include "Simulation/AID/RecallAIDProcessorGroupTypes.h"
 #include "Simulation/AID/RecallAIDSignalTypes.h"
+#include "Simulation/StateTree/RecallStateTreeProcessorGroupTypes.h"
 
 //----------------------------------------------------------------------//
 // URecallAIDSignalProcessor
@@ -20,6 +21,7 @@ URecallAIDSignalProcessor::URecallAIDSignalProcessor(const FObjectInitializer& O
 	: Super(ObjectInitializer)
 {
 	ExecutionOrder.ExecuteInGroup = Recall::AID::ProcessorGroupNames::AIDSignal;
+	ExecutionOrder.ExecuteAfter.Add(Recall::StateTree::ProcessorGroupNames::StateTreeUpdate);
 	ExecutionOrder.ExecuteBefore.Add(Recall::AID::ProcessorGroupNames::AIDStateChange);
 }
 
