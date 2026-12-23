@@ -31,6 +31,7 @@ namespace UnrealBuildTool.Rules
 					"RecallSimulation",
 					"RecallPhysicsModule",
 					"RecallGameplay",
+					"RecallGameplayEffectModule",
 					"RecallAttributeModule",
 					"RecallSignals",
 					"NavigationSystem",

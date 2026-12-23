@@ -11,6 +11,37 @@
 
 using namespace Recall::AID::Utils::Private;
 
+/** ScheduleNextSpawnGroup, with the inputs of the decision in the desync log. */
+static bool ScheduleNextSpawnGroupWithLog(
+	const FSpawnRuleContext& Rule,
+	FRecallAIDSpawnTimerSet& Timers,
+	const UWorld* World,
+	const FMassEntityHandle& AIDEntity)
+{
+#if RECALL_DESYNC_LOG
+	FString WeightString;
+	if (Rule.CurrentAIDState)
+	{
+		for (const FRecallAIDStateGroupEntry& GroupEntry : Rule.CurrentAIDState->SpawnGroupEntries)
+		{
+			const float Weight = Recall::AID::Utils::GetSpawnGroupEntryWeight(GroupEntry, Rule.AttributeSet);
+			WeightString += FString::Printf(TEXT("%s=%f "), *GroupEntry.SpawnGroupName.ToString(), Weight);
+		}
+	}
+	const int32 Seed = Rule.RandomStream.GetCurrentSeed();
+#endif // RECALL_DESYNC_LOG
+
+	const bool bScheduled = ScheduleNextSpawnGroup(Rule, Timers);
+
+#if RECALL_DESYNC_LOG
+	RECALL_DESYNC_LOG_STR(World, AIDScheduleNextSpawnGroup,
+		FString::Printf(TEXT("%s Seed: %d, Weights: %s, SelectedGroupIndex: %d"),
+		*AIDEntity.DebugGetDescription(), Seed, *WeightString, Timers.PendingGroupIndex));
+#endif // RECALL_DESYNC_LOG
+
+	return bScheduled;
+}
+
 void Recall::AID::Utils::Private::ProcessParallelRule(
 	const FSpawnRuleContext& Rule,
 	FRecallAIDSpawnTimerSet& Timers,
@@ -85,7 +116,7 @@ void Recall::AID::Utils::Private::ProcessRandomWeightRule(
 	const FMassEntityHandle& AIDEntity,
 	FTrySpawnGroupFunc TrySpawnGroup)
 {
-	if (!Timers.IsSpawnTimerInitialized() && !ScheduleNextSpawnGroup(Rule, Timers))
+	if (!Timers.IsSpawnTimerInitialized() && !ScheduleNextSpawnGroupWithLog(Rule, Timers, World, AIDEntity))
 	{
 		return;
 	}
@@ -105,7 +136,7 @@ void Recall::AID::Utils::Private::ProcessRandomWeightRule(
 	if (!Config.bGroupEnabled)
 	{
 		Timers.PendingGroupIndex = INDEX_NONE;
-		if (!ScheduleNextSpawnGroup(Rule, Timers))
+		if (!ScheduleNextSpawnGroupWithLog(Rule, Timers, World, AIDEntity))
 		{
 			return;
 		}
@@ -130,5 +161,5 @@ void Recall::AID::Utils::Private::ProcessRandomWeightRule(
 
 	SelectedInstance.bHasSpawned = true;
 	Timers.PendingGroupIndex = INDEX_NONE;
-	ScheduleNextSpawnGroup(Rule, Timers);
+	ScheduleNextSpawnGroupWithLog(Rule, Timers, World, AIDEntity);
 }

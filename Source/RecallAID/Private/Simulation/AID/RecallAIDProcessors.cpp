@@ -12,6 +12,8 @@
 #include "MassExecutionContext.h"
 #include "Simulation/Attribute/RecallAttributeFragments.h"
 #include "Simulation/AID/RecallAIDFragments.h"
+#include "Simulation/AID/RecallAIDProcessorGroupTypes.h"
+#include "Simulation/GameplayEffect/RecallGameplayEffectProcessorGroupTypes.h"
 #include "Simulation/StateTree/RecallStateTreeProcessorGroupTypes.h"
 #include "Simulation/Transform/RecallTransformFragments.h"
 #include "System/Entity/RecallEntityAsyncSpawnSubsystem.h"
@@ -88,7 +90,11 @@ URecallAIDSpawnProcessor::URecallAIDSpawnProcessor()
 {
 	ExecutionFlags = static_cast<int32>(EProcessorExecutionFlags::All);
 	ProcessingPhase = EMassProcessingPhase::PrePhysics;
+	ExecutionOrder.ExecuteInGroup = Recall::AID::ProcessorGroupNames::AIDSpawn;
 	ExecutionOrder.ExecuteAfter.Add(Recall::StateTree::ProcessorGroupNames::StateTreeUpdate);
+	// Expired effects change the attributes read by the spawn weights and intervals.
+	ExecutionOrder.ExecuteAfter.Add(Recall::GameplayEffect::ProcessorGroupNames::GameplayEffectTick);
+	ExecutionOrder.ExecuteAfter.Add(Recall::AID::ProcessorGroupNames::AIDStateChange);
 }
 
 /**
@@ -276,6 +282,8 @@ URecallAIDStateChangeProcessor::URecallAIDStateChangeProcessor()
 {
 	ExecutionFlags = static_cast<int32>(EProcessorExecutionFlags::All);
 	ProcessingPhase = EMassProcessingPhase::PrePhysics;
+	ExecutionOrder.ExecuteInGroup = Recall::AID::ProcessorGroupNames::AIDStateChange;
+	ExecutionOrder.ExecuteAfter.Add(Recall::GameplayEffect::ProcessorGroupNames::GameplayEffectTick);
 }
 
 void URecallAIDStateChangeProcessor::ConfigureQueries(const TSharedRef<FMassEntityManager>& EntityManager)

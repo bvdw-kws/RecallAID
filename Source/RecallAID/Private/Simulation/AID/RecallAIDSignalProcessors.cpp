@@ -10,6 +10,7 @@
 #include "Desync/RecallDesyncLog.h"
 #include "MassExecutionContext.h"
 #include "Simulation/AID/RecallAIDFragments.h"
+#include "Simulation/AID/RecallAIDProcessorGroupTypes.h"
 #include "Simulation/AID/RecallAIDSignalTypes.h"
 
 //----------------------------------------------------------------------//
@@ -18,6 +19,8 @@
 URecallAIDSignalProcessor::URecallAIDSignalProcessor(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
+	ExecutionOrder.ExecuteInGroup = Recall::AID::ProcessorGroupNames::AIDSignal;
+	ExecutionOrder.ExecuteBefore.Add(Recall::AID::ProcessorGroupNames::AIDStateChange);
 }
 
 void URecallAIDSignalProcessor::InitializeInternal(UObject& Owner, const TSharedRef<FMassEntityManager>& InEntityManager)
